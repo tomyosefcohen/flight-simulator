@@ -56,12 +56,11 @@ type Engine struct {
 	done                chan struct{} // closed when Run returns
 
 	// Owned by the Run goroutine once it starts.
-	sim              *flight.Simulation
-	commandID        uint64 // ID of the most recently accepted command; 0 before the first
-	ticks            uint64
-	commandsAccepted uint64
-	lastTick         time.Time
-	subscribers      map[chan Snapshot]struct{}
+	sim         *flight.Simulation
+	commandID   uint64 // ID of the most recently accepted command; 0 before the first
+	ticks       uint64
+	lastTick    time.Time
+	subscribers map[chan Snapshot]struct{}
 }
 
 // submission is a command waiting to be accepted, with the channel its ID is returned on.
@@ -224,7 +223,6 @@ func (e *Engine) accept(s submission) {
 
 	e.sim.Start(s.command)
 	e.commandID++
-	e.commandsAccepted++
 
 	progress, _ := e.sim.Progress()
 	attrs := []any{
@@ -249,7 +247,7 @@ func (e *Engine) publish(now time.Time) {
 		Timestamp:        now,
 		LastTick:         e.lastTick,
 		Ticks:            e.ticks,
-		CommandsAccepted: e.commandsAccepted,
+		CommandsAccepted: e.commandID, // IDs count up from 1, so the latest is also the count
 	}
 	if progress, ok := e.sim.Progress(); ok {
 		snap.Command = &CommandStatus{ID: e.commandID, Progress: progress}
