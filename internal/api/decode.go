@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 )
 
@@ -51,7 +52,7 @@ func describeDecodeError(err error) error {
 	case errors.As(err, &syntaxErr):
 		return fmt.Errorf("body: malformed JSON at byte %d", syntaxErr.Offset)
 	case errors.As(err, &typeErr) && typeErr.Field != "":
-		return fmt.Errorf("%s: must be a JSON %s", fieldPath(typeErr.Field), expectedJSONType(typeErr.Type.Kind().String()))
+		return fmt.Errorf("%s: must be a JSON %s", fieldPath(typeErr.Field), expectedJSONType(typeErr.Type.Kind()))
 	case errors.As(err, &typeErr):
 		return errors.New("body: must be a JSON object")
 	default:
@@ -87,13 +88,13 @@ func tooLarge(err error) bool {
 }
 
 // expectedJSONType names the JSON type that a Go kind is decoded from.
-func expectedJSONType(goKind string) string {
-	switch goKind {
-	case "float64":
+func expectedJSONType(kind reflect.Kind) string {
+	switch kind {
+	case reflect.Float64:
 		return "number"
-	case "bool":
+	case reflect.Bool:
 		return "boolean"
-	case "slice":
+	case reflect.Slice:
 		return "array"
 	default:
 		return "object"
