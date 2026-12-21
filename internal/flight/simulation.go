@@ -27,8 +27,13 @@ func (s *Simulation) Aircraft() Aircraft {
 }
 
 // Start makes cmd the active command, abandoning any previous one.
-// The aircraft turns toward cmd's first waypoint on the next Step.
+// The aircraft turns toward cmd's first waypoint on the next Step; a stop or
+// hold halts it where it is now.
 func (s *Simulation) Start(cmd Command) {
+	if cmd.haltInPlace {
+		// Speed 0: there is nowhere to fly, and none is reported as flown.
+		cmd.route = []Waypoint{{Position: s.aircraft.Position}}
+	}
 	s.command = &cmd
 	s.next = 0
 	s.completed = false

@@ -52,18 +52,33 @@ type Kind string
 const (
 	GoTo       Kind = "goto"
 	Trajectory Kind = "trajectory"
+	Stop       Kind = "stop"
+	Hold       Kind = "hold"
 )
 
-// Command is a validated route for the aircraft to fly. A go-to is a route of one waypoint.
+// Command is a validated route for the aircraft to fly. A go-to is a route of
+// one waypoint; a stop is a route to wherever the aircraft is when it starts.
 type Command struct {
-	kind  Kind
-	route []Waypoint
-	loop  bool
+	kind        Kind
+	route       []Waypoint
+	loop        bool
+	haltInPlace bool // the route is set when the command starts: the aircraft's position then
 }
 
 // NewGoTo returns a command to fly to target and hold there.
 func NewGoTo(target Waypoint) Command {
 	return Command{kind: GoTo, route: []Waypoint{target}}
+}
+
+// NewStop returns a command to halt where the aircraft is when the command
+// starts and hover there. It completes on its first step.
+func NewStop() Command {
+	return Command{kind: Stop, haltInPlace: true}
+}
+
+// NewHold returns a command that behaves exactly like NewStop; only its kind differs.
+func NewHold() Command {
+	return Command{kind: Hold, haltInPlace: true}
 }
 
 // NewTrajectory returns a command to fly route in order. Without loop it
