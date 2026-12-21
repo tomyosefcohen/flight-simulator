@@ -5,6 +5,7 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"sync"
 	"sync/atomic"
 
 	"flightsim/internal/engine"
@@ -18,16 +19,19 @@ type Handler struct {
 
 	commandsRejected atomic.Uint64
 	shuttingDown     atomic.Bool
+	streamsClosed    chan struct{} // closed by CloseStreams
+	closeStreamsOnce sync.Once
 }
 
 // NewHandler returns a Handler serving the API for e.
 func NewHandler(e *engine.Engine, log *slog.Logger) *Handler {
-	h := &Handler{engine: e, log: log, mux: http.NewServeMux()}
+	h := &Handler{engine: e, log: log, mux: http.NewServeMux(), streamsClosed: make(chan struct{})}
 
 	h.route("POST", "/command/goto", h.postGoTo)
 	h.route("POST", "/command/trajectory", h.postTrajectory)
 	h.route("GET", "/state", h.getState)
 	h.route("GET", "/health", h.getHealth)
+	h.route("GET", "/stream", h.getStream)
 	h.mux.HandleFunc("/", h.notFound)
 	return h
 }

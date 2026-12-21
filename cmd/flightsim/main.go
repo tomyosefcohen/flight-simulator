@@ -63,7 +63,8 @@ func runCommand(args []string, stderr io.Writer) int {
 }
 
 // run serves the simulator on listener until ctx is cancelled, then shuts
-// down in order: /health first, then the HTTP server, then the engine.
+// down in order: /health first, then open streams and the HTTP server, then
+// the engine.
 func run(ctx context.Context, listener net.Listener, cfg config, log *slog.Logger) error {
 	sim, err := engine.New(engine.Config{TickRate: cfg.tickRate, Start: flight.InitialAircraft(), Logger: log})
 	if err != nil {
@@ -81,6 +82,7 @@ func run(ctx context.Context, listener net.Listener, cfg config, log *slog.Logge
 
 	handler := api.NewHandler(sim, log)
 	server := newHTTPServer(handler, log)
+	server.RegisterOnShutdown(handler.CloseStreams)
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
 	log.Info("ready", "addr", listener.Addr().String(), "tick_rate_hz", cfg.tickRate)
@@ -106,8 +108,9 @@ func newHTTPServer(handler http.Handler, log *slog.Logger) *http.Server {
 }
 
 // shutDownHTTP reports shutting_down on /health for the drain period while
-// every endpoint keeps working, then stops accepting connections and lets
-// in-flight requests finish, closing them if they take over shutdownTimeout.
+// every endpoint keeps working, then stops accepting connections, ends open
+// streams (through the hook registered in run) and lets in-flight requests
+// finish, closing them if they take over shutdownTimeout.
 func shutDownHTTP(server *http.Server, handler *api.Handler, served <-chan error, drain time.Duration, log *slog.Logger) error {
 	handler.BeginShutdown()
 	time.Sleep(drain)

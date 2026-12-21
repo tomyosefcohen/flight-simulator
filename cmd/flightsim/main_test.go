@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -15,7 +16,7 @@ import (
 // This test runs the whole service on a real port and in real time, so it
 // waits by polling for each expected state, with a deadline, never by
 // sleeping for a guessed duration.
-func TestRunServesCommandsThenShutsDownInOrder(t *testing.T) {
+func TestRunServesCommandsAndAStreamThenShutsDownInOrder(t *testing.T) {
 	goroutinesBefore := runtime.NumGoroutine()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -55,7 +56,28 @@ func TestRunServesCommandsThenShutsDownInOrder(t *testing.T) {
 			state.Command.Status == "completed" && state.Lat == 32.0027 && state.Alt == 1020
 	})
 
+	// A stream stays open through the drain and must end promptly at shutdown.
+	streamCtx, closeStream := context.WithCancel(context.Background())
+	defer closeStream()
+	streamReq, err := http.NewRequestWithContext(streamCtx, "GET", base+"/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := http.DefaultClient.Do(streamReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+	streamEnded := make(chan time.Time, 1)
+	go func() {
+		lines := bufio.NewScanner(stream.Body)
+		for lines.Scan() {
+		}
+		streamEnded <- time.Now()
+	}()
+
 	cancel() // as a SIGINT or SIGTERM would
+	cancelled := time.Now()
 
 	waitFor(t, "/health reporting shutting_down", func() bool {
 		status, body := get(client, base+"/health")
@@ -68,10 +90,19 @@ func TestRunServesCommandsThenShutsDownInOrder(t *testing.T) {
 	select {
 	case err := <-finished:
 		if err != nil {
-			t.Fatalf("run returned %v, want nil", err)
+			t.Fatalf("run returned %v, want nil: shutdown was not graceful", err)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("run did not return after shutdown")
+	}
+	select {
+	case ended := <-streamEnded:
+		// The stream must outlast the drain, then end well before the forced-close timeout.
+		if open := ended.Sub(cancelled); open < cfg.drain || open > cfg.drain+shutdownTimeout/2 {
+			t.Errorf("stream ended %v after shutdown began, want just after the %v drain", open, cfg.drain)
+		}
+	case <-time.After(time.Second):
+		t.Error("the stream was still open after run returned")
 	}
 	if _, err := client.Get(base + "/health"); err == nil {
 		t.Error("the server still accepted connections after run returned")
