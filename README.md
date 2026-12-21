@@ -156,42 +156,35 @@ most one waypoint per tick, which bounds a tick's work.
 | Earth | sphere, radius 6,371 km |
 
 Both effects are off by default. `-wind` adds a 15 m/s wind from 270° to the
-aircraft's velocity: 115 m/s over the ground with a tailwind, 85 with a
-headwind, at an airspeed of 100. Each step stops at the point on its track
-closest to the target, so arrival stays exact, and every step gets closer as
-long as the airspeed exceeds 15 m/s. A slower aircraft can be blown away from
-an upwind target; its command stays active until replaced. Wind does not move
-an aircraft that is holding position. `-humidity` lowers the climb and descent
-rate to 15 m/s. Effects live in `environment.go` and reach the movement code
-only through `groundVelocity` and `climbRate`, so switching one on or off
-leaves the flight logic alone.
+aircraft's velocity, and `-humidity` lowers the climb and descent rate to 15
+m/s. At an airspeed of 15 m/s or less, the aircraft may never reach an upwind
+target; its command stays active until replaced. Wind does not move an
+aircraft that is holding position. Effects live in `environment.go` and reach
+the movement code only through `groundVelocity` and `climbRate`, so switching
+one on or off leaves the flight logic alone.
 
 ## Assumptions and trade-offs
 
-- **One owner instead of a mutex.** With a lock shared by the loop and the
-  handlers, handlers would change simulation state and a slow reader could
-  stall a tick. The cost is that all simulation work is serialized, which is
-  fine because each tick does a small, bounded amount.
-- **Replacement, not queueing.** A new command takes over at once, and
-  `/state` shows only the latest one: a command that completed and was then
-  replaced before you looked appears only as replaced.
-- **Fixed time step.** Each tick advances exactly `1 / tick-rate` seconds.
-  Motion is deterministic, but if the engine falls behind, `time.Ticker` drops
-  ticks and the simulation runs slower than wall time rather than jumping.
-  Timestamps stay wall-clock.
+- **One owner instead of a mutex.** With a mutex, every handler could change
+  simulation state, and every lock would have to be right. With one owner,
+  only the engine can change it. The cost is that simulation work runs one
+  step at a time, which is fine because each tick does little.
+- **Replacement, not queueing.** A new command takes over at once. `/state`
+  shows only the latest command, so once a command is replaced you can't tell
+  whether it had finished.
+- **Fixed time step.** Each tick advances exactly `1 / tick-rate` seconds, so
+  motion is deterministic. If the engine falls behind, ticks are dropped and
+  the simulation runs slower than real time instead of jumping.
 - **Wind drifts the aircraft.** It aims at the target and gets pushed off the
-  straight path, so the wind's effect is visible. Steering into the wind would
-  hide it.
-- **Stop and hold are the same.** The aircraft already hovers when idle, so
-  holding position needs no holding pattern.
-- **Fixed environment.** Wind and humidity are constants switched on or off;
-  the wind is uniform, with no gusts or change with altitude, and the
-  environment is not reported by `/health`.
-- **No terrain.** It would change which commands are valid and need a rule for
-  ground rising faster than the aircraft can climb: the most code for the
-  least clarity of the assignment's three suggested effects.
-- **No WebSocket.** The stream only flows from server to client, so
-  Server-Sent Events are enough.
+  straight path. Steering into the wind would hide the effect.
+- **Stop and hold are the same.** Both make the aircraft hover where it is.
+- **Fixed environment.** Wind and humidity are constants, switched on or off
+  by flags.
+- **No terrain.** Left out to keep the scope small. It would need rules for
+  which commands are valid and for ground that rises faster than the aircraft
+  can climb.
+- **SSE instead of WebSocket.** The stream only sends data from server to
+  client, so it doesn't need a two-way connection.
 
 ## Configuration
 
@@ -216,11 +209,10 @@ gofmt -l . && go vet ./... && go test -race ./...
 ```
 
 The flight model is tested by calling `Step(dt)` directly. Engine and API
-tests run in virtual time with `testing/synctest`, so timing rules such as
-`busy` after 1 s are checked exactly; interleavings that scheduling cannot
-force, such as a reply arriving as the engine stops, are set up by calling
-internal functions directly. A stream that outlives short server timeouts and
-a full run from start to graceful shutdown are tested over real connections.
+tests run in virtual time with `testing/synctest`, so timing is checked
+exactly. Cases that timing can't force, such as a reply arriving just as the
+engine stops, are tested by calling internal functions directly. Streaming and
+graceful shutdown are also tested over real connections.
 
 ## API reference
 
