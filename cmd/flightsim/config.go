@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"flightsim/internal/engine"
+	"flightsim/internal/flight"
 )
 
 type config struct {
@@ -16,6 +17,7 @@ type config struct {
 	tickRate int
 	drain    time.Duration
 	logLevel slog.Level
+	env      flight.Environment
 }
 
 // parseConfig reads the configuration from command-line args. Usage and
@@ -30,6 +32,10 @@ func parseConfig(args []string, output io.Writer) (config, error) {
 	fs.DurationVar(&cfg.drain, "drain", time.Second,
 		"on shutdown, how long /health reports shutting_down before connections are refused")
 	fs.TextVar(&cfg.logLevel, "log-level", slog.LevelInfo, "minimum log level: debug, info, warn or error")
+	fs.BoolVar(&cfg.env.Wind, "wind", false,
+		fmt.Sprintf("add a %g m/s wind from %g degrees to the aircraft's ground track", flight.WindSpeed, flight.WindFrom))
+	fs.BoolVar(&cfg.env.Humid, "humidity", false,
+		fmt.Sprintf("fly in humid air: climb and descend at %g m/s instead of %g", flight.HumidClimbRate, flight.ClimbRate))
 
 	if err := fs.Parse(args); err != nil {
 		return config{}, err

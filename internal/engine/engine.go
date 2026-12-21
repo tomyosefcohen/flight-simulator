@@ -37,9 +37,10 @@ var (
 
 // Config configures an Engine.
 type Config struct {
-	TickRate int // ticks per second, within [MinTickRate, MaxTickRate]
-	Start    flight.Aircraft
-	Logger   *slog.Logger
+	TickRate    int // ticks per second, within [MinTickRate, MaxTickRate]
+	Start       flight.Aircraft
+	Environment flight.Environment // the zero value is still air
+	Logger      *slog.Logger
 }
 
 // Engine advances the simulation on every tick and applies submitted commands.
@@ -82,7 +83,7 @@ func New(cfg Config) (*Engine, error) {
 		subscribeRequests:   make(chan subscribeRequest),
 		unsubscribeRequests: make(chan chan Snapshot),
 		done:                make(chan struct{}),
-		sim:                 flight.NewSimulation(cfg.Start, flight.Environment{}),
+		sim:                 flight.NewSimulation(cfg.Start, cfg.Environment),
 		lastTick:            time.Now(),
 		subscribers:         make(map[chan Snapshot]struct{}),
 	}

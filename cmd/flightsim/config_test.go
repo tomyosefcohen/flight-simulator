@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"testing"
 	"time"
+
+	"flightsim/internal/flight"
 )
 
 func TestParseConfigDefaults(t *testing.T) {
@@ -21,11 +23,16 @@ func TestParseConfigDefaults(t *testing.T) {
 }
 
 func TestParseConfigReadsEveryFlag(t *testing.T) {
-	cfg, err := parseConfig([]string{"-addr", "127.0.0.1:9000", "-tick-rate", "60", "-drain", "0s", "-log-level", "debug"}, io.Discard)
+	cfg, err := parseConfig([]string{
+		"-addr", "127.0.0.1:9000", "-tick-rate", "60", "-drain", "0s", "-log-level", "debug", "-wind", "-humidity",
+	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := config{addr: "127.0.0.1:9000", tickRate: 60, drain: 0, logLevel: slog.LevelDebug}
+	want := config{
+		addr: "127.0.0.1:9000", tickRate: 60, drain: 0, logLevel: slog.LevelDebug,
+		env: flight.Environment{Wind: true, Humid: true},
+	}
 	if cfg != want {
 		t.Errorf("config = %+v, want %+v", cfg, want)
 	}
@@ -38,6 +45,7 @@ func TestParseConfigRejectsInvalidArguments(t *testing.T) {
 		{"-tick-rate", "fast"},
 		{"-drain", "-1s"},
 		{"-log-level", "loud"},
+		{"-wind=strong"},
 		{"-unknown"},
 		{"extra"},
 	} {

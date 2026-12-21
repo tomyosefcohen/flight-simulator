@@ -66,7 +66,12 @@ func runCommand(args []string, stderr io.Writer) int {
 // down in order: /health first, then open streams and the HTTP server, then
 // the engine.
 func run(ctx context.Context, listener net.Listener, cfg config, log *slog.Logger) error {
-	simulator, err := engine.New(engine.Config{TickRate: cfg.tickRate, Start: flight.InitialAircraft(), Logger: log})
+	simulator, err := engine.New(engine.Config{
+		TickRate:    cfg.tickRate,
+		Start:       flight.InitialAircraft(),
+		Environment: cfg.env,
+		Logger:      log,
+	})
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
@@ -85,7 +90,8 @@ func run(ctx context.Context, listener net.Listener, cfg config, log *slog.Logge
 	server.RegisterOnShutdown(handler.CloseStreams)
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
-	log.Info("ready", "addr", listener.Addr().String(), "tick_rate_hz", cfg.tickRate)
+	log.Info("ready", "addr", listener.Addr().String(), "tick_rate_hz", cfg.tickRate,
+		"wind", cfg.env.Wind, "humidity", cfg.env.Humid)
 
 	select {
 	case <-ctx.Done():

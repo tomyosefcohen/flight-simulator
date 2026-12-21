@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -116,6 +117,27 @@ func TestCommandIsFlownOnTicksUntilCompleted(t *testing.T) {
 		done := e.Latest()
 		if !done.Command.Progress.Completed || done.Aircraft.Position != target.Position {
 			t.Errorf("after 11 s: %+v, want completed at %+v", done, target.Position)
+		}
+	})
+}
+
+func TestEngineFliesThroughTheConfiguredEnvironment(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := config(tickRate)
+		cfg.Environment = flight.Environment{Wind: true, Humid: true}
+		e, err := engine.New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer run(e)()
+		submit(t, e, flight.NewGoTo(waypoint(t, 0, 0.009, 1100))) // east, so downwind, and up
+
+		time.Sleep(time.Second)
+		synctest.Wait()
+		got := e.Latest().Aircraft
+		if math.Abs(got.GroundSpeed-(flight.DefaultSpeed+flight.WindSpeed)) > 1e-9 || got.VerticalSpeed != flight.HumidClimbRate {
+			t.Errorf("ground speed %v, vertical speed %v; want %v with the tailwind and %v in humid air",
+				got.GroundSpeed, got.VerticalSpeed, flight.DefaultSpeed+flight.WindSpeed, flight.HumidClimbRate)
 		}
 	})
 }
