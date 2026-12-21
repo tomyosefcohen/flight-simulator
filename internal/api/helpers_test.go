@@ -99,3 +99,32 @@ func waypoint(t *testing.T, lat, lon, alt, speed float64) flight.Waypoint {
 	}
 	return wp
 }
+
+func decodeBody(t *testing.T, rec *httptest.ResponseRecorder, dst any) {
+	t.Helper()
+	if err := json.Unmarshal(rec.Body.Bytes(), dst); err != nil {
+		t.Fatalf("response body is not JSON: %v: %s", err, rec.Body)
+	}
+}
+
+// assertJSONValue compares a decoded JSON value with want, ignoring layout.
+func assertJSONValue(t *testing.T, got any, want string) {
+	t.Helper()
+	var wantValue any
+	if err := json.Unmarshal([]byte(want), &wantValue); err != nil {
+		t.Fatalf("expected value is not JSON: %v: %s", err, want)
+	}
+	if !reflect.DeepEqual(normalizeJSON(t, got), wantValue) {
+		t.Errorf("got\n  %s\nwant\n  %s", mustJSON(t, got), want)
+	}
+}
+
+// normalizeJSON round-trips v through JSON so it compares equal to a value decoded from text.
+func normalizeJSON(t *testing.T, v any) any {
+	t.Helper()
+	var out any
+	if err := json.Unmarshal([]byte(mustJSON(t, v)), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

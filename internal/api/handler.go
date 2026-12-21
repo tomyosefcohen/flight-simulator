@@ -17,6 +17,7 @@ type Handler struct {
 	mux    *http.ServeMux
 
 	commandsRejected atomic.Uint64
+	shuttingDown     atomic.Bool
 }
 
 // NewHandler returns a Handler serving the API for e.
@@ -25,6 +26,8 @@ func NewHandler(e *engine.Engine, log *slog.Logger) *Handler {
 
 	h.route("POST", "/command/goto", h.postGoTo)
 	h.route("POST", "/command/trajectory", h.postTrajectory)
+	h.route("GET", "/state", h.getState)
+	h.route("GET", "/health", h.getHealth)
 	h.mux.HandleFunc("/", h.notFound)
 	return h
 }
@@ -33,8 +36,13 @@ func NewHandler(e *engine.Engine, log *slog.Logger) *Handler {
 // path with a JSON 405, rather than the router's plain-text one.
 func (h *Handler) route(method, path string, handle http.HandlerFunc) {
 	h.mux.HandleFunc(method+" "+path, handle)
+
+	allowed := method
+	if method == http.MethodGet {
+		allowed = "GET, HEAD" // the router serves HEAD with the GET handler
+	}
 	h.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Allow", method)
+		w.Header().Set("Allow", allowed)
 		h.writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "use "+method+" for "+path)
 	})
 }
