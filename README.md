@@ -180,9 +180,6 @@ one on or off leaves the flight logic alone.
 - **Stop and hold are the same.** Both make the aircraft hover where it is.
 - **Fixed environment.** Wind and humidity are constants, switched on or off
   by flags.
-- **No terrain.** Left out to keep the scope small. It would need rules for
-  which commands are valid and for ground that rises faster than the aircraft
-  can climb.
 - **SSE instead of WebSocket.** The stream only sends data from server to
   client, so it doesn't need a two-way connection.
 
