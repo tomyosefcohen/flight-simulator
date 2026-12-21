@@ -59,6 +59,26 @@ func (h *Handler) postTrajectory(w http.ResponseWriter, r *http.Request) {
 	h.submit(w, r, cmd)
 }
 
+func (h *Handler) postStop(w http.ResponseWriter, r *http.Request) {
+	h.postWithoutParameters(w, r, flight.NewStop())
+}
+
+// postHold is an alias of postStop: a hold halts the aircraft exactly like a stop.
+func (h *Handler) postHold(w http.ResponseWriter, r *http.Request) {
+	h.postWithoutParameters(w, r, flight.NewHold())
+}
+
+// postWithoutParameters submits a command that takes no parameters. Its body
+// may be empty; otherwise it must be a JSON object with no fields.
+func (h *Handler) postWithoutParameters(w http.ResponseWriter, r *http.Request, cmd flight.Command) {
+	var noParameters struct{}
+	if err := decodeStrictJSON(w, r, &noParameters); err != nil && !errors.Is(err, errEmptyBody) {
+		h.rejectInvalid(w, r, err)
+		return
+	}
+	h.submit(w, r, cmd)
+}
+
 func (req waypointRequest) toWaypoint() (flight.Waypoint, error) {
 	switch {
 	case req.Lat == nil:

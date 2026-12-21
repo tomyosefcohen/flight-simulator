@@ -29,6 +29,8 @@ func NewHandler(e *engine.Engine, log *slog.Logger) *Handler {
 
 	h.route("POST", "/command/goto", h.postGoTo)
 	h.route("POST", "/command/trajectory", h.postTrajectory)
+	h.route("POST", "/command/stop", h.postStop)
+	h.route("POST", "/command/hold", h.postHold)
 	h.route("GET", "/state", h.getState)
 	h.route("GET", "/health", h.getHealth)
 	h.route("GET", "/stream", h.getStream)

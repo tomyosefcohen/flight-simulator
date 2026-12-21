@@ -12,8 +12,12 @@ import (
 // maxBodyBytes bounds a request body; it comfortably fits maxWaypoints waypoints.
 const maxBodyBytes = 256 << 10
 
-// errBodyTooLarge is returned by decodeStrictJSON for a body over maxBodyBytes.
-var errBodyTooLarge = fmt.Errorf("body: must be at most %d bytes", maxBodyBytes)
+var (
+	// errBodyTooLarge is returned by decodeStrictJSON for a body over maxBodyBytes.
+	errBodyTooLarge = fmt.Errorf("body: must be at most %d bytes", maxBodyBytes)
+	// errEmptyBody is returned by decodeStrictJSON for a body with no JSON value.
+	errEmptyBody = errors.New("body: must not be empty")
+)
 
 // decodeStrictJSON decodes the request body into dst, which must be exactly
 // one JSON value with no fields that dst does not declare.
@@ -41,7 +45,7 @@ func describeDecodeError(err error) error {
 	case tooLarge(err):
 		return errBodyTooLarge
 	case errors.Is(err, io.EOF):
-		return errors.New("body: must not be empty")
+		return errEmptyBody
 	case errors.Is(err, io.ErrUnexpectedEOF):
 		return errors.New("body: malformed JSON: unexpected end")
 	case errors.As(err, &syntaxErr):
