@@ -71,7 +71,7 @@ flowchart TB
         stream["GET /stream<br/>(SSE)"]
     end
 
-    subgraph engine["internal/engine: one goroutine owns all state"]
+    subgraph engine["internal/engine: one goroutine owns all simulation state"]
         queue[["command channel<br/>capacity 16"]]
         runloop["Run loop<br/>tick, command, subscribe, ctx"]
         latest[("latest snapshot<br/>atomic.Pointer")]

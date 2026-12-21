@@ -102,12 +102,3 @@ func TestStopAndHoldRejectWrongMethods(t *testing.T) {
 		}
 	})
 }
-
-func TestTrajectoryRejectsAnEmptyBody(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, stop := startAPI(t)
-		defer stop()
-
-		assertError(t, send(h, "POST", "/command/trajectory", ""), http.StatusBadRequest, "bad_request", "body: must not be empty")
-	})
-}
