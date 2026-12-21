@@ -178,8 +178,9 @@ func (e *Engine) enqueue(ctx context.Context, s submission) error {
 }
 
 // awaitAcceptance waits for a queued command's ID. It deliberately has no
-// timeout: a running engine replies within one pass of its loop, and a
-// timeout here could report failure for a command that is about to be applied.
+// timeout: a running engine replies once it has handled the commands queued
+// ahead of it, and a timeout here could report failure for a command that is
+// about to be applied.
 func (e *Engine) awaitAcceptance(ctx context.Context, reply <-chan uint64) (uint64, error) {
 	select {
 	case id := <-reply:
@@ -212,7 +213,7 @@ func (e *Engine) tick(now time.Time) {
 		e.log.Info("command completed", "command_id", e.commandID)
 	}
 
-	e.publish(now)
+	e.publish(time.Now())
 }
 
 // accept makes a submitted command the active one, publishes the result, and
