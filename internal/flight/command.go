@@ -1,6 +1,12 @@
 package flight
 
-import "errors"
+import (
+	"errors"
+	"math"
+	"slices"
+
+	"flightsim/internal/geo"
+)
 
 // Flight envelope and input limits.
 const (
@@ -44,16 +50,49 @@ func NewWaypoint(lat, lon, alt, speed float64) (Waypoint, error) {
 type Kind string
 
 const (
-	GoTo Kind = "goto"
+	GoTo       Kind = "goto"
+	Trajectory Kind = "trajectory"
 )
 
 // Command is a validated route for the aircraft to fly. A go-to is a route of one waypoint.
 type Command struct {
 	kind  Kind
 	route []Waypoint
+	loop  bool
 }
 
 // NewGoTo returns a command to fly to target and hold there.
 func NewGoTo(target Waypoint) Command {
 	return Command{kind: GoTo, route: []Waypoint{target}}
+}
+
+// NewTrajectory returns a command to fly route in order. Without loop it
+// completes at the last waypoint; with loop it flies on from the last waypoint
+// to the first and repeats until replaced.
+func NewTrajectory(route []Waypoint, loop bool) (Command, error) {
+	if len(route) == 0 {
+		return Command{}, errors.New("waypoints: must not be empty")
+	}
+	if loop && !hasTwoDistinctPlaces(route) {
+		return Command{}, errors.New("loop: needs at least two distinct waypoints")
+	}
+	return Command{kind: Trajectory, route: slices.Clone(route), loop: loop}, nil
+}
+
+// hasTwoDistinctPlaces reports whether any waypoint lies beyond arrival
+// tolerance of the first. A looping route without two distinct places could
+// never make progress: it would "reach" a waypoint on every step forever.
+func hasTwoDistinctPlaces(route []Waypoint) bool {
+	first := route[0].Position
+	for _, wp := range route[1:] {
+		if !withinTolerance(first, wp.Position) {
+			return true
+		}
+	}
+	return false
+}
+
+func withinTolerance(a, b Position) bool {
+	return geo.Distance(a.surfacePoint(), b.surfacePoint()) <= HorizontalTolerance &&
+		math.Abs(a.Alt-b.Alt) <= VerticalTolerance
 }

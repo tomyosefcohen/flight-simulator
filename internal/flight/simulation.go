@@ -40,6 +40,7 @@ type Progress struct {
 	Target        Waypoint // the waypoint being flown to; once completed, the last one reached
 	WaypointIndex int
 	WaypointCount int
+	Loop          bool
 	Completed     bool
 }
 
@@ -53,6 +54,7 @@ func (s *Simulation) Progress() (progress Progress, ok bool) {
 		Target:        s.command.route[s.next],
 		WaypointIndex: s.next,
 		WaypointCount: len(s.command.route),
+		Loop:          s.command.loop,
 		Completed:     s.completed,
 	}, true
 }
@@ -62,8 +64,8 @@ type Event int
 
 const (
 	NoEvent          Event = iota
-	WaypointReached        // a waypoint was reached and the next one became the target
-	CommandCompleted       // the final waypoint was reached; the aircraft now holds there
+	WaypointReached        // a waypoint was reached and the next one (the first, when looping) became the target
+	CommandCompleted       // the final waypoint of a non-looping command was reached; the aircraft now holds there
 )
 
 // Step advances the simulation by dt, which must be positive; a non-positive
@@ -90,8 +92,12 @@ func (s *Simulation) Step(dt time.Duration) Event {
 
 // advance moves on from the waypoint just reached.
 func (s *Simulation) advance() Event {
-	if s.next < len(s.command.route)-1 {
+	switch {
+	case s.next < len(s.command.route)-1:
 		s.next++
+		return WaypointReached
+	case s.command.loop:
+		s.next = 0
 		return WaypointReached
 	}
 	s.completed = true
