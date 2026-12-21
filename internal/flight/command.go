@@ -12,7 +12,7 @@ import (
 const (
 	DefaultSpeed = 100.0    // meters per second, used when a command gives no speed
 	MaxSpeed     = 300.0    // meters per second
-	ClimbRate    = 20.0     // meters per second, for both climb and descent
+	ClimbRate    = 20.0     // meters per second, for both climb and descent, in dry air (see HumidClimbRate)
 	MinAltitude  = 0.0      // meters above mean sea level
 	MaxAltitude  = 20_000.0 // meters above mean sea level
 )
@@ -24,10 +24,10 @@ const (
 	VerticalTolerance   = 1.0 // meters
 )
 
-// Waypoint is a validated point to fly to, and the ground speed to fly toward it at.
+// Waypoint is a validated point to fly to, and the airspeed to fly toward it at.
 type Waypoint struct {
 	Position Position
-	Speed    float64 // meters per second
+	Speed    float64 // meters per second through the air; over the ground too, in still air
 }
 
 // NewWaypoint returns a waypoint, or an error naming the first field that is out of range.
