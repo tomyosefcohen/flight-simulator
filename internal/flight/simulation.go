@@ -7,18 +7,20 @@ import (
 	"flightsim/internal/geo"
 )
 
-// Simulation is the aircraft and the command it is flying.
+// Simulation is the aircraft, the air it flies through, and the command it is flying.
 // It is not safe for concurrent use: exactly one owner may use it.
 type Simulation struct {
 	aircraft  Aircraft
+	env       Environment
 	command   *Command // nil until the first command
 	next      int      // index in command.route of the waypoint being flown to
 	completed bool
 }
 
-// NewSimulation returns a simulation of an aircraft in the given state, with no command.
-func NewSimulation(start Aircraft) *Simulation {
-	return &Simulation{aircraft: start}
+// NewSimulation returns a simulation of an aircraft in the given state,
+// flying through env, with no command.
+func NewSimulation(start Aircraft, env Environment) *Simulation {
+	return &Simulation{aircraft: start, env: env}
 }
 
 // Aircraft returns the aircraft's current state.
@@ -86,7 +88,7 @@ func (s *Simulation) Step(dt time.Duration) Event {
 	}
 
 	target := s.command.route[s.next]
-	s.aircraft = flyToward(s.aircraft, target, dt.Seconds())
+	s.aircraft = flyToward(s.aircraft, target, s.env, dt.Seconds())
 
 	// flyToward places the aircraft exactly on the target once it is within tolerance.
 	if s.aircraft.Position != target.Position {
@@ -113,43 +115,63 @@ func (s *Simulation) advance() Event {
 
 // flyToward moves the aircraft toward target for the given number of seconds.
 //
-// Heading and speed change instantly (the flight model is deliberately
-// abstract). Horizontal and vertical motion are independent, and each stops
-// exactly at the target instead of passing it, so the aircraft can neither
-// overshoot nor oscillate, and with no turn radius it cannot orbit. A step
-// that would end within tolerance of the target ends exactly on it instead,
-// so rounding never leaves a sliver of distance for an extra step.
-func flyToward(a Aircraft, target Waypoint, seconds float64) Aircraft {
+// Heading and airspeed change instantly (the flight model is deliberately
+// abstract): each step the aircraft re-aims at the target. Horizontal and
+// vertical motion are independent, and each stops exactly at the target
+// instead of passing it, so the aircraft can neither overshoot nor
+// oscillate, and with no turn radius it cannot orbit. Over the target, it
+// holds there, keeping its heading, while any climb or descent finishes.
+func flyToward(a Aircraft, target Waypoint, env Environment, seconds float64) Aircraft {
 	from := a.Position.surfacePoint()
 	to := target.Position.surfacePoint()
 	distance := geo.Distance(from, to)
-	stepLength := target.Speed * seconds
 
-	// Overhead the target, the bearing to it is meaningless: keep the last heading.
-	if distance > HorizontalTolerance {
-		a.Heading = geo.InitialBearing(from, to)
-	}
-
-	if distance <= stepLength+HorizontalTolerance {
-		a.Position.Lat, a.Position.Lon = target.Position.Lat, target.Position.Lon
+	if distance <= HorizontalTolerance {
+		a.Position.Lat, a.Position.Lon = to.Lat, to.Lon
 		a.GroundSpeed = distance / seconds
 	} else {
-		next := geo.Destination(from, a.Heading, stepLength)
+		a.Heading = geo.InitialBearing(from, to)
+		var next geo.Point
+		next, a.GroundSpeed = moveOverGround(from, to, distance, a.Heading, target.Speed, env, seconds)
 		a.Position.Lat, a.Position.Lon = next.Lat, next.Lon
-		a.GroundSpeed = target.Speed
 	}
 
-	a.Position.Alt, a.VerticalSpeed = climbToward(a.Position.Alt, target.Position.Alt, seconds)
+	a.Position.Alt, a.VerticalSpeed = climbToward(a.Position.Alt, target.Position.Alt, env.climbRate(), seconds)
 	return a
 }
 
+// moveOverGround moves an aircraft that flies at airspeed on heading aim
+// toward "to", distance meters away, for the given number of seconds. It
+// returns where the aircraft ends up and its speed over the ground.
+//
+// The aircraft moves along its ground track (aim, plus any drift from the
+// environment) but never past the point on it closest to the target, so it
+// cannot overshoot. A move that would end within tolerance of the target ends
+// exactly on it, so rounding never leaves a sliver of distance for an extra step.
+func moveOverGround(from, to geo.Point, distance, aim, airspeed float64, env Environment, seconds float64) (geo.Point, float64) {
+	track, groundSpeed := env.groundVelocity(aim, airspeed)
+	travel := groundSpeed * seconds
+
+	offTrack := (track - aim) * math.Pi / 180
+	if closest := distance * math.Cos(offTrack); closest > 0 && closest < travel {
+		travel = closest
+		groundSpeed = travel / seconds
+	}
+
+	remaining := math.Hypot(distance-travel*math.Cos(offTrack), travel*math.Sin(offTrack))
+	if remaining <= HorizontalTolerance {
+		return to, distance / seconds
+	}
+	return geo.Destination(from, track, travel), groundSpeed
+}
+
 // climbToward returns the altitude after climbing or descending toward
-// targetAlt for the given number of seconds, and the vertical speed flown.
-func climbToward(alt, targetAlt, seconds float64) (newAlt, verticalSpeed float64) {
+// targetAlt at rate for the given number of seconds, and the vertical speed flown.
+func climbToward(alt, targetAlt, rate, seconds float64) (newAlt, verticalSpeed float64) {
 	remaining := targetAlt - alt
-	maxChange := ClimbRate * seconds
+	maxChange := rate * seconds
 	if math.Abs(remaining) <= maxChange+VerticalTolerance {
 		return targetAlt, remaining / seconds
 	}
-	return alt + math.Copysign(maxChange, remaining), math.Copysign(ClimbRate, remaining)
+	return alt + math.Copysign(maxChange, remaining), math.Copysign(rate, remaining)
 }

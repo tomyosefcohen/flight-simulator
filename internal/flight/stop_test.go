@@ -8,7 +8,7 @@ import (
 )
 
 func TestStopHaltsWhereTheAircraftIsAndCompletesOnTheNextStep(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 33, 35, 3000, 250)))
 	for range 10 {
 		sim.Step(tick)
@@ -42,7 +42,7 @@ func TestStopHaltsWhereTheAircraftIsAndCompletesOnTheNextStep(t *testing.T) {
 }
 
 func TestStopEndsAClimbAtTheCurrentAltitude(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft()) // at 1000 m
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{}) // at 1000 m
 	p := flight.InitialAircraft().Position
 	sim.Start(flight.NewGoTo(waypoint(t, p.Lat, p.Lon, 2000, 100)))
 	sim.Step(time.Second) // climbs to 1020 m
@@ -56,7 +56,7 @@ func TestStopEndsAClimbAtTheCurrentAltitude(t *testing.T) {
 }
 
 func TestStopWhileIdleOrCompletedCompletesWithoutMoving(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	idle := sim.Aircraft()
 	sim.Start(flight.NewStop())
 	if event := sim.Step(tick); event != flight.CommandCompleted || sim.Aircraft() != idle {
@@ -70,8 +70,8 @@ func TestStopWhileIdleOrCompletedCompletesWithoutMoving(t *testing.T) {
 }
 
 func TestHoldBehavesExactlyLikeStop(t *testing.T) {
-	stopped := flight.NewSimulation(flight.InitialAircraft())
-	held := flight.NewSimulation(flight.InitialAircraft())
+	stopped := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
+	held := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	for _, sim := range []*flight.Simulation{stopped, held} {
 		sim.Start(flight.NewGoTo(waypoint(t, 33, 35, 3000, 250)))
 		for range 10 {

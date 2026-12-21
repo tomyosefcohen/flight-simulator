@@ -54,7 +54,7 @@ func TestNewTrajectoryIsUnaffectedByLaterChangesToTheCallersSlice(t *testing.T) 
 	}
 	route[0] = waypoint(t, -10, -10, 0, 100)
 
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(cmd)
 	flyUntilCompleted(t, sim, tick)
 	if got := sim.Aircraft().Position; got != target.Position {
@@ -68,7 +68,7 @@ func TestTrajectoryVisitsWaypointsInOrderThenCompletes(t *testing.T) {
 		waypoint(t, 32.01, 34.91, 1200, 150),
 		waypoint(t, 32.0, 34.91, 1000, 150),
 	}
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(trajectory(t, route, false))
 
 	for i, want := range route {
@@ -97,7 +97,7 @@ func TestTrajectoryVisitsWaypointsInOrderThenCompletes(t *testing.T) {
 func TestEachWaypointsSpeedAppliesToTheLegTowardIt(t *testing.T) {
 	slow := waypoint(t, 32.001, 34.9, 1000, 50)
 	fast := waypoint(t, 32.002, 34.9, 1000, 200)
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(trajectory(t, []flight.Waypoint{slow, fast}, false))
 
 	sim.Step(tick)
@@ -111,7 +111,7 @@ func TestEachWaypointsSpeedAppliesToTheLegTowardIt(t *testing.T) {
 func TestEachStepReachesAtMostOneWaypoint(t *testing.T) {
 	a := waypoint(t, 32.0001, 34.9, 1000, 300)
 	b := waypoint(t, 32.0002, 34.9, 1000, 300)
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(trajectory(t, []flight.Waypoint{a, a, b}, false))
 
 	// Even an hour-long step, which could cover the whole route, reaches one waypoint.
@@ -128,7 +128,7 @@ func TestLoopingTrajectoryReturnsToTheFirstWaypointAndNeverCompletes(t *testing.
 		waypoint(t, 32.001, 34.9, 1000, 300),
 		waypoint(t, 32.001, 34.901, 1000, 300),
 	}
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(trajectory(t, route, true))
 
 	// Three laps: the target index cycles 1, 0, 1, 0, ... after each waypoint.

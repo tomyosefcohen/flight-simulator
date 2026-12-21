@@ -13,7 +13,7 @@ import (
 const tick = 50 * time.Millisecond
 
 func TestNewSimulationStartsInTheGivenStateWithNoCommand(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 
 	want := flight.Aircraft{Position: flight.Position{Lat: 32.0, Lon: 34.9, Alt: 1000}}
 	if got := sim.Aircraft(); got != want {
@@ -25,7 +25,7 @@ func TestNewSimulationStartsInTheGivenStateWithNoCommand(t *testing.T) {
 }
 
 func TestIdleAircraftHoldsPosition(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	before := sim.Aircraft()
 
 	for range 100 {
@@ -40,7 +40,7 @@ func TestIdleAircraftHoldsPosition(t *testing.T) {
 
 func TestGoToStepMovesTowardTargetAtCommandedSpeedAndClimbRate(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 0, Lon: 0, Alt: 1000}}
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 0, 1, 2000, 150)))
 
 	sim.Step(time.Second)
@@ -58,7 +58,7 @@ func TestGoToArrivesExactlyOnTargetAndCompletes(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 0, Lon: 0, Alt: 1000}}
 	north := destination(start.Position, 0, 1000)
 	target := waypoint(t, north.Lat, north.Lon, north.Alt, 100)
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(target))
 
 	// 1000 m at 100 m/s is exactly 10 one-second steps.
@@ -87,7 +87,7 @@ func TestGoToArrivesExactlyOnTargetAndCompletes(t *testing.T) {
 func TestStepNeverOvershootsEvenWhenOneStepExceedsTheRemainingDistance(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 0, Lon: 0, Alt: 1000}}
 	target := waypoint(t, 0.01, 0.01, 1500, 300)
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(target))
 
 	if event := sim.Step(time.Hour); event != flight.CommandCompleted {
@@ -101,7 +101,7 @@ func TestStepNeverOvershootsEvenWhenOneStepExceedsTheRemainingDistance(t *testin
 func TestRemainingDistanceAndHeightShrinkEveryStepUntilArrival(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 31.5, Lon: 34.5, Alt: 5000}}
 	target := waypoint(t, 32.1, 35.2, 1200, 250)
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(target))
 
 	lastDistance, lastHeight := math.Inf(1), math.Inf(1)
@@ -129,7 +129,7 @@ func TestRemainingDistanceAndHeightShrinkEveryStepUntilArrival(t *testing.T) {
 
 func TestOverheadTargetIsReachedByAVerticalMoveWithHeadingKept(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 10, Lon: 10, Alt: 1000}, Heading: 123}
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 10, 10, 1100, 100)))
 
 	// 100 m at 20 m/s is exactly 5 one-second steps.
@@ -151,7 +151,7 @@ func TestOverheadTargetIsReachedByAVerticalMoveWithHeadingKept(t *testing.T) {
 
 func TestTargetAltitudeReachedFirstThenFliesLevel(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 0, Lon: 0, Alt: 1000}}
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 0, 0.1, 980, 100))) // about 11 km, 20 m lower
 
 	sim.Step(time.Second) // descends the full 20 m in the first second
@@ -166,7 +166,7 @@ func TestTargetAltitudeReachedFirstThenFliesLevel(t *testing.T) {
 
 func TestGoToCurrentPositionCompletesOnTheFirstStep(t *testing.T) {
 	start := flight.InitialAircraft()
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	p := start.Position
 	sim.Start(flight.NewGoTo(waypoint(t, p.Lat, p.Lon, p.Alt, 100)))
 
@@ -176,7 +176,7 @@ func TestGoToCurrentPositionCompletesOnTheFirstStep(t *testing.T) {
 }
 
 func TestCompletedCommandHoldsPosition(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 32.001, 34.9, 1010, 100)))
 	flyUntilCompleted(t, sim, tick)
 	held := sim.Aircraft()
@@ -193,7 +193,7 @@ func TestCompletedCommandHoldsPosition(t *testing.T) {
 
 func TestStartReplacesTheActiveCommand(t *testing.T) {
 	start := flight.Aircraft{Position: flight.Position{Lat: 0, Lon: 0, Alt: 1000}}
-	sim := flight.NewSimulation(start)
+	sim := flight.NewSimulation(start, flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 1, 0, 1000, 100))) // north
 	sim.Step(time.Second)
 
@@ -211,7 +211,7 @@ func TestStartReplacesTheActiveCommand(t *testing.T) {
 }
 
 func TestStartAfterCompletionFliesTheNewCommand(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 32.001, 34.9, 1000, 100)))
 	flyUntilCompleted(t, sim, tick)
 
@@ -225,7 +225,7 @@ func TestStartAfterCompletionFliesTheNewCommand(t *testing.T) {
 }
 
 func TestNonPositiveStepChangesNothing(t *testing.T) {
-	sim := flight.NewSimulation(flight.InitialAircraft())
+	sim := flight.NewSimulation(flight.InitialAircraft(), flight.Environment{})
 	sim.Start(flight.NewGoTo(waypoint(t, 33, 35, 2000, 100)))
 	before := sim.Aircraft()
 
@@ -247,7 +247,7 @@ func TestFlightAcrossTheAntimeridianTakesTheShortWay(t *testing.T) {
 		{"westbound", -179.99, 179.99, 270},
 	} {
 		t.Run(direction.name, func(t *testing.T) {
-			sim := flight.NewSimulation(flight.Aircraft{Position: flight.Position{Lat: 0, Lon: direction.fromLon, Alt: 1000}})
+			sim := flight.NewSimulation(flight.Aircraft{Position: flight.Position{Lat: 0, Lon: direction.fromLon, Alt: 1000}}, flight.Environment{})
 			target := waypoint(t, 0, direction.toLon, 1000, 100)
 			sim.Start(flight.NewGoTo(target))
 
@@ -274,7 +274,7 @@ func TestFlightAcrossTheAntimeridianTakesTheShortWay(t *testing.T) {
 
 func TestFlightToAndFromThePole(t *testing.T) {
 	pole := waypoint(t, 90, 0, 1000, 300)
-	sim := flight.NewSimulation(flight.Aircraft{Position: flight.Position{Lat: 89.99, Lon: 45, Alt: 1000}})
+	sim := flight.NewSimulation(flight.Aircraft{Position: flight.Position{Lat: 89.99, Lon: 45, Alt: 1000}}, flight.Environment{})
 	sim.Start(flight.NewGoTo(pole))
 	flyUntilCompleted(t, sim, tick)
 	if got := sim.Aircraft().Position; got != pole.Position {

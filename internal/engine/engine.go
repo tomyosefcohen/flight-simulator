@@ -82,7 +82,7 @@ func New(cfg Config) (*Engine, error) {
 		subscribeRequests:   make(chan subscribeRequest),
 		unsubscribeRequests: make(chan chan Snapshot),
 		done:                make(chan struct{}),
-		sim:                 flight.NewSimulation(cfg.Start),
+		sim:                 flight.NewSimulation(cfg.Start, flight.Environment{}),
 		lastTick:            time.Now(),
 		subscribers:         make(map[chan Snapshot]struct{}),
 	}
