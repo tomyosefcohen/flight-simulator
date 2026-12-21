@@ -118,7 +118,7 @@ func (e *Engine) Run(ctx context.Context) {
 	defer ticker.Stop()
 
 	e.log.Info("engine started", "tick_interval", e.tickInterval)
-	defer e.log.Info("engine stopped", "ticks", e.ticks)
+	defer func() { e.log.Info("engine stopped", "ticks", e.ticks) }() // read ticks at exit, not now
 
 	for {
 		select {
