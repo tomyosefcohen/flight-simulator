@@ -184,16 +184,12 @@ leaves the flight logic alone.
   hide it.
 - **Stop and hold are the same.** The aircraft already hovers when idle, so
   holding position needs no holding pattern.
-- **One waypoint per tick.** Distance left over after reaching a waypoint is
-  not carried to the next leg, which costs at most one tick per waypoint.
 - **Fixed environment.** Wind and humidity are constants switched on or off;
   the wind is uniform, with no gusts or change with altitude, and the
   environment is not reported by `/health`.
 - **No terrain.** It would change which commands are valid and need a rule for
   ground rising faster than the aircraft can climb: the most code for the
   least clarity of the assignment's three suggested effects.
-- **Poles.** Exactly on a pole the heading is meaningless; flights to, from
-  and over the poles still arrive.
 - **No WebSocket.** The stream only flows from server to client, so
   Server-Sent Events are enough.
 
