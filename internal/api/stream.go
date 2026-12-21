@@ -23,7 +23,8 @@ func (h *Handler) CloseStreams() {
 }
 
 // getStream sends the aircraft state as Server-Sent Events: one event per
-// published snapshot, each a "data:" line holding the same JSON as GET /state.
+// published snapshot (each tick and each accepted command), each a "data:"
+// line holding the same JSON as GET /state.
 // A client that reads slowly skips to the latest state; it never slows the
 // simulation.
 func (h *Handler) getStream(w http.ResponseWriter, r *http.Request) {

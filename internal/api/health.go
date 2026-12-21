@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-// StallThreshold is how old the last tick may be before /health reports the
+// stallThreshold is how old the last tick may be before /health reports the
 // simulation as stalled: ten ticks even at the slowest tick rate.
-const StallThreshold = time.Second
+const stallThreshold = time.Second
 
 type healthResponse struct {
 	Status           string `json:"status"` // "ready", "stalled" or "shutting_down"
@@ -37,7 +37,7 @@ func (h *Handler) getHealth(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case h.shuttingDown.Load():
 		resp.Status = "shutting_down"
-	case tickAge >= StallThreshold:
+	case tickAge >= stallThreshold:
 		resp.Status = "stalled"
 	}
 
