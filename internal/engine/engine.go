@@ -100,7 +100,6 @@ func (e *Engine) Run(ctx context.Context) {
 	ticker := time.NewTicker(e.tickInterval)
 	defer ticker.Stop()
 
-	// Starting is reported by the caller's "ready" log; stopping is reported here.
 	defer func() { e.log.Info("engine stopped", "ticks", e.ticks) }() // read ticks at exit, not now
 
 	for {

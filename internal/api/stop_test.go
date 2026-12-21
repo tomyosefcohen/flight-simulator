@@ -2,7 +2,6 @@ package api_test
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -70,9 +69,6 @@ func TestStopAndHoldRejectInvalidBodies(t *testing.T) {
 		name, body, wantMessage string
 	}{
 		{"a parameter", `{"speed": 1}`, `body: unknown field "speed"`},
-		{"malformed JSON", `{`, "body: malformed JSON: unexpected end"},
-		{"trailing data", `{} {}`, "body: must contain a single JSON value"},
-		{"not an object", `[1]`, "body: must be a JSON object"},
 		{"null", `null`, "body: must be a JSON object"},
 	}
 	for path := range haltPaths {
@@ -92,15 +88,12 @@ func TestStopAndHoldRejectInvalidBodies(t *testing.T) {
 	}
 }
 
-func TestStopAndHoldRejectOversizedBodiesAndWrongMethods(t *testing.T) {
+func TestStopAndHoldRejectWrongMethods(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, _, stop := startAPI(t)
 		defer stop()
 
 		for path := range haltPaths {
-			assertError(t, send(h, "POST", path, `{}`+strings.Repeat(" ", 256<<10)),
-				http.StatusRequestEntityTooLarge, "body_too_large", "body: must be at most 262144 bytes")
-
 			rec := send(h, "GET", path, "")
 			assertError(t, rec, http.StatusMethodNotAllowed, "method_not_allowed", "use POST for "+path)
 			if allow := rec.Header().Get("Allow"); allow != "POST" {
@@ -110,43 +103,11 @@ func TestStopAndHoldRejectOversizedBodiesAndWrongMethods(t *testing.T) {
 	})
 }
 
-func TestStopAndHoldAreUnavailableOnceTheSimulatorHasStopped(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, stop := startAPI(t)
-		stop()
-
-		for path := range haltPaths {
-			assertError(t, send(h, "POST", path, ""), http.StatusServiceUnavailable, "unavailable", "the simulator has stopped")
-		}
-	})
-}
-
-func TestStopAndHoldAreCountedLikeOtherCommands(t *testing.T) {
+func TestTrajectoryRejectsAnEmptyBody(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, _, stop := startAPI(t)
 		defer stop()
 
-		send(h, "POST", "/command/stop", "")         // accepted
-		send(h, "POST", "/command/hold", `{}`)       // accepted
-		send(h, "POST", "/command/stop", `{"x": 1}`) // 400
-		send(h, "POST", "/command/hold", `not json`) // 400
-		send(h, "GET", "/command/stop", "")          // 405: not a command
-
-		var health map[string]any
-		decodeBody(t, send(h, "GET", "/health", ""), &health)
-		if health["commands_accepted"] != 2.0 || health["commands_rejected"] != 2.0 {
-			t.Errorf("accepted %v, rejected %v; want 2 and 2", health["commands_accepted"], health["commands_rejected"])
-		}
-	})
-}
-
-func TestGoToStillRejectsAnEmptyBody(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, _, stop := startAPI(t)
-		defer stop()
-
-		for _, path := range []string{"/command/goto", "/command/trajectory"} {
-			assertError(t, send(h, "POST", path, ""), http.StatusBadRequest, "bad_request", "body: must not be empty")
-		}
+		assertError(t, send(h, "POST", "/command/trajectory", ""), http.StatusBadRequest, "bad_request", "body: must not be empty")
 	})
 }

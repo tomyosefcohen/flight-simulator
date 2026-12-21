@@ -63,7 +63,6 @@ func (h *Handler) postStop(w http.ResponseWriter, r *http.Request) {
 	h.postWithoutParameters(w, r, flight.NewStop())
 }
 
-// postHold is an alias of postStop: a hold halts the aircraft exactly like a stop.
 func (h *Handler) postHold(w http.ResponseWriter, r *http.Request) {
 	h.postWithoutParameters(w, r, flight.NewHold())
 }
@@ -122,7 +121,6 @@ func (req trajectoryRequest) toCommand() (flight.Command, error) {
 	return flight.NewTrajectory(route, loop)
 }
 
-// rejectInvalid rejects a command whose body could not be decoded or validated.
 func (h *Handler) rejectInvalid(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errBodyTooLarge) {
 		h.rejectCommand(w, r, http.StatusRequestEntityTooLarge, "body_too_large", err.Error())
@@ -131,7 +129,6 @@ func (h *Handler) rejectInvalid(w http.ResponseWriter, r *http.Request, err erro
 	h.rejectCommand(w, r, http.StatusBadRequest, "bad_request", err.Error())
 }
 
-// submit hands a valid command to the engine and reports the outcome.
 func (h *Handler) submit(w http.ResponseWriter, r *http.Request, cmd flight.Command) {
 	id, err := h.engine.Submit(r.Context(), cmd)
 	switch {

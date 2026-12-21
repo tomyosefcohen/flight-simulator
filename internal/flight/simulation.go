@@ -114,13 +114,8 @@ func (s *Simulation) advance() Event {
 }
 
 // flyToward moves the aircraft toward target for the given number of seconds.
-//
-// Heading and airspeed change instantly (the flight model is deliberately
-// abstract): each step the aircraft re-aims at the target. Horizontal and
-// vertical motion are independent, and each stops exactly at the target
-// instead of passing it, so the aircraft can neither overshoot nor
-// oscillate, and with no turn radius it cannot orbit. Over the target, it
-// holds there, keeping its heading, while any climb or descent finishes.
+// It re-aims at the target every step. Horizontal and vertical motion are
+// independent, and neither passes the target.
 func flyToward(a Aircraft, target Waypoint, env Environment, seconds float64) Aircraft {
 	from := a.Position.surfacePoint()
 	to := target.Position.surfacePoint()
@@ -145,11 +140,11 @@ func flyToward(a Aircraft, target Waypoint, env Environment, seconds float64) Ai
 // returns where the aircraft ends up and its speed over the ground.
 //
 // The aircraft moves along its ground track (aim, plus any drift from the
-// environment) but never past the point on it closest to the target, so it
-// cannot overshoot. A move that would end within tolerance of the target ends
-// exactly on it, so rounding never leaves a sliver of distance for an extra step.
-// While the ground track is within 90 degrees of the aim, which holds whenever
-// the airspeed exceeds the wind speed, every move strictly shrinks the distance.
+// environment) but never past the point on it closest to the target. A move
+// that would end within tolerance of the target ends exactly on it, so
+// rounding never leaves a sliver of distance for an extra step. While the
+// ground track is within 90 degrees of the aim, which holds whenever the
+// airspeed exceeds the wind speed, every move strictly shrinks the distance.
 // The geometry is worked out in the flat plane at the aircraft's position.
 func moveOverGround(from, to geo.Point, distance, aim, airspeed float64, env Environment, seconds float64) (geo.Point, float64) {
 	track, groundSpeed := env.groundVelocity(aim, airspeed)
