@@ -73,6 +73,7 @@ func TestStopAndHoldRejectInvalidBodies(t *testing.T) {
 		{"malformed JSON", `{`, "body: malformed JSON: unexpected end"},
 		{"trailing data", `{} {}`, "body: must contain a single JSON value"},
 		{"not an object", `[1]`, "body: must be a JSON object"},
+		{"null", `null`, "body: must be a JSON object"},
 	}
 	for path := range haltPaths {
 		for _, tt := range tests {

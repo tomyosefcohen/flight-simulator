@@ -71,9 +71,17 @@ func (h *Handler) postHold(w http.ResponseWriter, r *http.Request) {
 // postWithoutParameters submits a command that takes no parameters. Its body
 // may be empty; otherwise it must be a JSON object with no fields.
 func (h *Handler) postWithoutParameters(w http.ResponseWriter, r *http.Request, cmd flight.Command) {
-	var noParameters struct{}
-	if err := decodeStrictJSON(w, r, &noParameters); err != nil && !errors.Is(err, errEmptyBody) {
+	// A pointer, because decoding null into a struct succeeds and changes
+	// nothing; null leaves the pointer nil, while {} sets it.
+	var noParameters *struct{}
+	err := decodeStrictJSON(w, r, &noParameters)
+	switch {
+	case errors.Is(err, errEmptyBody):
+	case err != nil:
 		h.rejectInvalid(w, r, err)
+		return
+	case noParameters == nil:
+		h.rejectInvalid(w, r, errors.New("body: must be a JSON object"))
 		return
 	}
 	h.submit(w, r, cmd)
