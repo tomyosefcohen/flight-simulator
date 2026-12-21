@@ -15,13 +15,13 @@ go run ./cmd/flightsim          # listens on :8080; Ctrl-C shuts down gracefully
 ```
 
 ```bash
-curl -s -X POST localhost:8080/command/goto -d '{"lat": 32.009, "lon": 34.9, "alt": 1200}'
+curl -s -X POST localhost:8080/command/goto -d '{"lat": 32.006, "lon": 34.907, "alt": 1100}'
 # {"command_id":1,"status":"active"}
 
 curl -s localhost:8080/state     # ten seconds later, from a real run:
-# {"lat":32.009,"lon":34.9,"alt":1200,"ground_speed":0,"vertical_speed":0,"heading":359.99999999332914,
-#  "timestamp":"2026-12-21T19:24:05.554959875Z","command":{"id":1,"type":"goto","status":"completed",
-#  "target":{"lat":32.009,"lon":34.9,"alt":1200,"speed":100}}}
+# {"lat":32.006,"lon":34.907,"alt":1100,"ground_speed":0,"vertical_speed":0,"heading":44.695315414353175,
+#  "timestamp":"2026-12-21T21:04:20.161661Z","command":{"id":1,"type":"goto","status":"completed",
+#  "target":{"lat":32.006,"lon":34.907,"alt":1100,"speed":100}}}
 ```
 
 More requests are under [Try it](#try-it).
@@ -59,18 +59,20 @@ flowchart TB
 
 Packages depend only downward: `cmd/flightsim → api → engine → flight → geo`.
 
-- **Single writer.** `Engine.Run` is one `select` loop over the ticker, the
-  command channel, subscribe and unsubscribe requests, and its context. It is
-  the only code that touches the simulation, the command IDs and the
-  subscriber set, so there are no locks. Handlers never see simulation state.
+- **Actor model.** The engine is an actor: one goroutine owns all simulation
+  state, commands and subscriptions reach it as channel messages, and readers
+  see only the snapshots it publishes. `Engine.Run` is one `select` loop over
+  the ticker, the command channel, subscribe and unsubscribe requests, and its
+  context. It is the only code that touches the simulation, the command IDs
+  and the subscriber set, so there are no locks.
 - **Fixed-step ticks.** Each tick advances exactly `1 / tick-rate` seconds
   (default 20 Hz). If the engine falls behind, `time.Ticker` drops ticks and
   the simulation runs slower rather than jumping.
 - **Bounded command ingestion.** `Engine.Submit` waits at most 1 s for room in
   the 16-slot channel, then the client gets `503 busy` with `Retry-After: 1`.
   Once queued, it waits for the engine's reply without a timeout, so an applied
-  command is never reported as failed; a running engine replies within one
-  loop pass, and a stopped one closes `done`.
+  command is never reported as failed; a running engine replies once it has
+  handled the commands queued ahead of it, and a stopped one closes `done`.
 - **Publish before reply.** On acceptance the engine assigns the next ID,
   makes the command active, publishes, and only then replies `202`. IDs follow
   acceptance order, the latest command wins, and a `GET /state` after the `202`
@@ -127,7 +129,9 @@ stops at the point on its track closest to the target, so arrival stays exact,
 and every step gets closer as long as the airspeed exceeds 15 m/s. A slower
 aircraft can be blown away from an upwind target; its command stays active
 until replaced. Wind does not move an aircraft that is holding position.
-`-humidity` lowers the climb and descent rate to 15 m/s.
+`-humidity` lowers the climb and descent rate to 15 m/s. Effects live in
+`environment.go` and reach the movement code only through `groundVelocity`
+and `climbRate`, so switching one on or off leaves the flight logic alone.
 
 ## Verification
 
