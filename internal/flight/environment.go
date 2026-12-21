@@ -10,7 +10,7 @@ import (
 const (
 	WindFrom       = 270.0 // degrees true the wind blows from
 	WindSpeed      = 15.0  // meters per second
-	HumidClimbRate = 15.0  // meters per second: humid air is thinner, so the aircraft climbs and descends more slowly
+	HumidClimbRate = 15.0  // meters per second, for both climb and descent; a simplification, not real aerodynamics
 )
 
 // Environment is the air the aircraft flies through. Its zero value is still

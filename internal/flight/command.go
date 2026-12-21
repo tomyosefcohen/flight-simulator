@@ -18,7 +18,7 @@ const (
 )
 
 // Arrival tolerances: a step that would end within them of the target ends
-// exactly on it, so arrival is exact and needs no floating-point comparison.
+// exactly on it, so arrival can be checked with exact equality.
 const (
 	HorizontalTolerance = 1.0 // meters
 	VerticalTolerance   = 1.0 // meters
