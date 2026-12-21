@@ -1,6 +1,7 @@
 // Package engine runs the flight simulation in its own goroutine. That
 // goroutine is the simulation's only owner: commands reach it over a channel,
-// and its state leaves it only as read-only snapshots.
+// and its state leaves it only as read-only snapshots, both as the latest
+// snapshot and through channel-based subscriptions.
 package engine
 
 import (
@@ -64,9 +65,11 @@ type Engine struct {
 	tickInterval time.Duration
 	log          *slog.Logger
 
-	commands chan submission
-	latest   atomic.Pointer[Snapshot]
-	done     chan struct{} // closed when Run returns
+	commands            chan submission
+	subscribeRequests   chan subscribeRequest
+	unsubscribeRequests chan chan Snapshot
+	latest              atomic.Pointer[Snapshot]
+	done                chan struct{} // closed when Run returns
 
 	// Owned by the Run goroutine once it starts.
 	sim              *flight.Simulation
@@ -74,6 +77,7 @@ type Engine struct {
 	ticks            uint64
 	commandsAccepted uint64
 	lastTick         time.Time
+	subscribers      map[chan Snapshot]struct{}
 }
 
 // submission is a command waiting to be accepted, with the channel its ID is returned on.
@@ -89,21 +93,26 @@ func New(cfg Config) (*Engine, error) {
 		return nil, fmt.Errorf("tick rate %d Hz is outside [%d, %d]", cfg.TickRate, MinTickRate, MaxTickRate)
 	}
 	e := &Engine{
-		tickInterval: time.Second / time.Duration(cfg.TickRate),
-		log:          cfg.Logger,
-		commands:     make(chan submission, commandQueueSize),
-		done:         make(chan struct{}),
-		sim:          flight.NewSimulation(cfg.Start),
-		lastTick:     time.Now(),
+		tickInterval:        time.Second / time.Duration(cfg.TickRate),
+		log:                 cfg.Logger,
+		commands:            make(chan submission, commandQueueSize),
+		subscribeRequests:   make(chan subscribeRequest),
+		unsubscribeRequests: make(chan chan Snapshot),
+		done:                make(chan struct{}),
+		sim:                 flight.NewSimulation(cfg.Start),
+		lastTick:            time.Now(),
+		subscribers:         make(map[chan Snapshot]struct{}),
 	}
 	e.publish(e.lastTick)
 	return e, nil
 }
 
-// Run advances the simulation every tick and accepts commands until ctx is
-// cancelled. Commands still queued when it returns are never applied.
+// Run advances the simulation every tick, accepts commands and serves
+// subscriptions until ctx is cancelled. When it returns, commands still queued
+// are never applied and every subscription has been closed.
 func (e *Engine) Run(ctx context.Context) {
 	defer close(e.done)
+	defer e.closeAllSubscriptions()
 
 	ticker := time.NewTicker(e.tickInterval)
 	defer ticker.Stop()
@@ -119,6 +128,10 @@ func (e *Engine) Run(ctx context.Context) {
 			e.tick(now)
 		case s := <-e.commands:
 			e.accept(s)
+		case r := <-e.subscribeRequests:
+			e.addSubscriber(r)
+		case updates := <-e.unsubscribeRequests:
+			e.removeSubscriber(updates)
 		}
 	}
 }
@@ -228,7 +241,7 @@ func (e *Engine) accept(s submission) {
 	s.reply <- e.commandID
 }
 
-// publish makes the current state the latest snapshot.
+// publish makes the current state the latest snapshot and delivers it to every subscriber.
 func (e *Engine) publish(now time.Time) {
 	snap := Snapshot{
 		Aircraft:         e.sim.Aircraft(),
@@ -241,4 +254,7 @@ func (e *Engine) publish(now time.Time) {
 		snap.Command = &CommandStatus{ID: e.commandID, Progress: progress}
 	}
 	e.latest.Store(&snap)
+	for updates := range e.subscribers {
+		deliverLatest(updates, snap)
+	}
 }
