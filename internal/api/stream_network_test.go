@@ -14,9 +14,9 @@ import (
 	"flightsim/internal/engine"
 )
 
-// This test needs a real connection, because write deadlines are enforced by
-// the network stack, so it runs in real time.
-func TestStreamOutlivesTheServerWriteTimeout(t *testing.T) {
+// This test needs a real connection, because the server enforces its read and
+// write timeouts on the connection itself, so it runs in real time.
+func TestStreamOutlivesTheServerReadAndWriteTimeouts(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	e, err := engine.New(engine.Config{TickRate: 60, Start: start, Logger: logger})
 	if err != nil {
@@ -30,6 +30,7 @@ func TestStreamOutlivesTheServerWriteTimeout(t *testing.T) {
 	}()
 
 	server := httptest.NewUnstartedServer(api.NewHandler(e, logger))
+	server.Config.ReadTimeout = 200 * time.Millisecond
 	server.Config.WriteTimeout = 200 * time.Millisecond
 	server.Start()
 	defer server.Close()
@@ -46,7 +47,7 @@ func TestStreamOutlivesTheServerWriteTimeout(t *testing.T) {
 	}
 	defer resp.Body.Close()
 
-	// Read events for five times the server's write timeout.
+	// Read events for five times the server's timeouts.
 	lines := bufio.NewScanner(resp.Body)
 	events := 0
 	for until := time.Now().Add(time.Second); time.Now().Before(until); {

@@ -35,23 +35,6 @@ var (
 	ErrStopped = errors.New("engine stopped")
 )
 
-// Snapshot is a read-only copy of the simulation state at one moment.
-type Snapshot struct {
-	Aircraft  flight.Aircraft
-	Command   *CommandStatus // nil before the first command; never modified once published
-	Timestamp time.Time      // when this snapshot was taken
-
-	LastTick         time.Time // when the simulation last advanced (engine creation before the first tick)
-	Ticks            uint64
-	CommandsAccepted uint64
-}
-
-// CommandStatus is the most recently accepted command and its progress.
-type CommandStatus struct {
-	ID       uint64
-	Progress flight.Progress
-}
-
 // Config configures an Engine.
 type Config struct {
 	TickRate int // ticks per second, within [MinTickRate, MaxTickRate]
@@ -144,6 +127,23 @@ func (e *Engine) Done() <-chan struct{} {
 // Latest returns the most recently published snapshot. It never blocks.
 func (e *Engine) Latest() Snapshot {
 	return *e.latest.Load()
+}
+
+// Snapshot is a read-only copy of the simulation state at one moment.
+type Snapshot struct {
+	Aircraft  flight.Aircraft
+	Command   *CommandStatus // nil before the first command; never modified once published
+	Timestamp time.Time      // when this snapshot was taken
+
+	LastTick         time.Time // when the simulation last advanced (engine creation before the first tick)
+	Ticks            uint64
+	CommandsAccepted uint64
+}
+
+// CommandStatus is the most recently accepted command and its progress.
+type CommandStatus struct {
+	ID       uint64
+	Progress flight.Progress
 }
 
 // Submit hands cmd to the engine and returns the ID it was accepted under.

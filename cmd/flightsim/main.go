@@ -66,7 +66,7 @@ func runCommand(args []string, stderr io.Writer) int {
 // down in order: /health first, then open streams and the HTTP server, then
 // the engine.
 func run(ctx context.Context, listener net.Listener, cfg config, log *slog.Logger) error {
-	sim, err := engine.New(engine.Config{TickRate: cfg.tickRate, Start: flight.InitialAircraft(), Logger: log})
+	simulator, err := engine.New(engine.Config{TickRate: cfg.tickRate, Start: flight.InitialAircraft(), Logger: log})
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
@@ -74,13 +74,13 @@ func run(ctx context.Context, listener net.Listener, cfg config, log *slog.Logge
 	// The engine's context is not derived from ctx: the engine must keep
 	// running until the HTTP server has finished its in-flight requests.
 	engineCtx, stopEngine := context.WithCancel(context.Background())
-	go sim.Run(engineCtx)
+	go simulator.Run(engineCtx)
 	defer func() {
 		stopEngine()
-		<-sim.Done()
+		<-simulator.Done()
 	}()
 
-	handler := api.NewHandler(sim, log)
+	handler := api.NewHandler(simulator, log)
 	server := newHTTPServer(handler, log)
 	server.RegisterOnShutdown(handler.CloseStreams)
 	served := make(chan error, 1)
