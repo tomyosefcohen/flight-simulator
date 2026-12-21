@@ -148,6 +148,9 @@ func flyToward(a Aircraft, target Waypoint, env Environment, seconds float64) Ai
 // environment) but never past the point on it closest to the target, so it
 // cannot overshoot. A move that would end within tolerance of the target ends
 // exactly on it, so rounding never leaves a sliver of distance for an extra step.
+// While the ground track is within 90 degrees of the aim, which holds whenever
+// the airspeed exceeds the wind speed, every move strictly shrinks the distance.
+// The geometry is worked out in the flat plane at the aircraft's position.
 func moveOverGround(from, to geo.Point, distance, aim, airspeed float64, env Environment, seconds float64) (geo.Point, float64) {
 	track, groundSpeed := env.groundVelocity(aim, airspeed)
 	travel := groundSpeed * seconds
