@@ -98,15 +98,10 @@ Packages depend only downward: `cmd/flightsim → api → engine → flight → 
   the ticker, the command channel, subscribe and unsubscribe requests, and its
   context. It is the only code that touches the simulation, the command IDs
   and the subscriber set, so there are no locks.
-- **Bounded command ingestion.** `Engine.Submit` waits at most 1 s for room in
-  the 16-slot channel, then the client gets `503 busy` with `Retry-After: 1`.
-  Once queued, it waits for the engine's reply without a timeout, so an applied
-  command is never reported as failed; a running engine replies once it has
-  handled the commands queued ahead of it, and a stopped one closes `done`.
-- **Publish before reply.** On acceptance the engine assigns the next ID,
-  makes the command active, publishes, and only then replies `202`. IDs follow
-  acceptance order, and a `GET /state` after the `202` shows that command or a
-  newer one.
+- **No false failures.** Once a command is queued, `Engine.Submit` waits for
+  the engine's reply without a timeout, so an applied command is never
+  reported as failed; a running engine replies once it has handled the
+  commands queued ahead of it, and a stopped one closes `done`.
 - **Two outputs from one publish.** After every tick and accepted command the
   engine stores an immutable snapshot in an `atomic.Pointer`, which `/state`
   and `/health` load without involving the engine, and offers it to each
@@ -116,6 +111,20 @@ Packages depend only downward: `cmd/flightsim → api → engine → flight → 
   `shutting_down`, a 1 s drain lets probes notice, `http.Server.Shutdown`
   ends open streams and gives in-flight requests up to 5 s, and the engine,
   which runs on its own context, stops last. A second signal exits at once.
+
+A command's path:
+
+1. The handler decodes and validates the body. An invalid command gets `400`
+   or `413` and never reaches the engine.
+2. `Engine.Submit` puts it on the 16-slot command channel, waiting at most 1 s
+   for room; otherwise the client gets `503 busy` with `Retry-After: 1`.
+3. The `Run` loop takes it in turn, between ticks, assigns the next ID and
+   makes it the active command, replacing any previous one.
+4. The engine publishes a snapshot (the latest-state pointer and every
+   subscriber) and only then replies with the ID.
+5. The handler answers `202 {"command_id": …}`. A `GET /state` from then on
+   shows this command or a newer one, and every tick steps the simulation and
+   publishes again.
 
 ```text
 cmd/flightsim/
