@@ -2,6 +2,7 @@ package flight
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 
@@ -39,9 +40,9 @@ func NewWaypoint(lat, lon, alt, speed float64) (Waypoint, error) {
 	case !(lon >= -180 && lon <= 180):
 		return Waypoint{}, errors.New("lon: must be between -180 and 180")
 	case !(alt >= MinAltitude && alt <= MaxAltitude):
-		return Waypoint{}, errors.New("alt: must be between 0 and 20000")
+		return Waypoint{}, fmt.Errorf("alt: must be between %g and %g", MinAltitude, MaxAltitude)
 	case !(speed > 0 && speed <= MaxSpeed):
-		return Waypoint{}, errors.New("speed: must be greater than 0 and at most 300")
+		return Waypoint{}, fmt.Errorf("speed: must be greater than 0 and at most %g", MaxSpeed)
 	}
 	return Waypoint{Position: Position{Lat: lat, Lon: lon, Alt: alt}, Speed: speed}, nil
 }
