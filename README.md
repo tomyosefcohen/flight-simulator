@@ -317,7 +317,7 @@ all end when the server shuts down.
 
 | Code | HTTP | When |
 |---|---|---|
-| `bad_request` | 400 | Malformed JSON, trailing data, unknown, missing or mistyped fields, values out of range, an invalid route |
+| `bad_request` | 400 | Invalid command body |
 | `body_too_large` | 413 | Body over 256 KiB |
 | `not_found` | 404 | No such endpoint |
 | `method_not_allowed` | 405 | Wrong method; `Allow` lists the right ones |
